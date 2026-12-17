@@ -8,7 +8,7 @@
 namespace wss
 {
 //==============================================================================
-class WaveformView : public juce::Component
+class WaveformView : public ScaledView
 {
 public:
     WaveformView (WaveformHistory& h, SampleScope& s) : hist (h), scope (s) { setOpaque (true); }
@@ -93,8 +93,8 @@ public:
             const float back = (1.0f - (float) k / 4.0f);
             juce::String t = scopeMode ? "-" + juce::String (windowMs * back, 1) + " ms"
                                        : "-" + juce::String (time * back, 1) + " s";
-            drawLabel (g, t, { x + 5.0f, (float) H - 16.0f, 70.0f, 12.0f }, juce::Justification::centredLeft,
-                       makeFont (8.5f), col::textDim);
+            drawLabel (g, t, { x + 5.0f, (float) H - 22.0f, 90.0f, 16.0f }, juce::Justification::centredLeft,
+                       mf (8.5f), col::textDim);
         }
 
         for (int c = 0; c < lanes; ++c)
@@ -116,10 +116,10 @@ public:
                 {
                     const float y = cy + (float) sgn * amp * halfH;
                     g.setColour (col::grid);
-                    g.drawHorizontalLine ((int) y, 62.0f, (float) W);
+                    g.drawHorizontalLine ((int) y, 80.0f, (float) W);
                 }
-                drawLabel (g, juce::String (level) + ".0 dB", { 12.0f, cy - amp * halfH - 6.0f, 50.0f, 12.0f },
-                           juce::Justification::centredLeft, makeFont (8.5f), col::textDim);
+                drawLabel (g, juce::String (level) + ".0 dB", { 12.0f, cy - amp * halfH - 8.0f, 64.0f, 16.0f },
+                           juce::Justification::centredLeft, mf (8.5f), col::textDim);
             }
 
             g.setColour (col::textDim.withAlpha (0.55f));
@@ -130,10 +130,10 @@ public:
 
         // peak label
         const float pk = peakAbs > 0.0f ? juce::Decibels::gainToDecibels (peakAbs, -100.0f) : -100.0f;
-        drawLabel (g, "PEAK", { (float) W - 132.0f, 6.0f, 62.0f, 12.0f }, juce::Justification::centredRight,
-                   makeFont (8.5f, true, 0.1f), col::text);
-        drawLabel (g, fmtDb (pk) + " dB", { (float) W - 74.0f, 6.0f, 66.0f, 12.0f }, juce::Justification::centredRight,
-                   makeFont (9.0f, true), col::white);
+        drawLabel (g, "PEAK", { (float) W - 150.0f, 6.0f, 62.0f, 16.0f }, juce::Justification::centredRight,
+                   mf (8.5f, true, 0.1f), col::text);
+        drawLabel (g, fmtDb (pk) + " dB", { (float) W - 86.0f, 6.0f, 78.0f, 16.0f }, juce::Justification::centredRight,
+                   mf (9.0f, true), col::white);
 
         g.setColour (col::border);
         g.drawRect (getLocalBounds().toFloat(), 1.0f);
@@ -210,7 +210,7 @@ inline float levelAtBand (const std::vector<float>& db, double sr, double f0, do
     return v + tiltDbPerOct * (float) std::log2 (std::sqrt (f0 * f1) / 1000.0);
 }
 
-class SpectrumView : public juce::Component
+class SpectrumView : public ScaledView
 {
 public:
     explicit SpectrumView (SpectrumEngine& e) : eng (e) { setOpaque (true); }
@@ -227,7 +227,7 @@ public:
         g.fillAll (col::panel);
         if (W < 40 || H < 60) return;
 
-        const float yTop = 2.0f, yBot = H - 17.0f;
+        const float yTop = 2.0f, yBot = H - 23.0f;
         auto yOf = [&] (float db) { return yTop + juce::jlimit (0.0f, 1.0f, -db / 80.0f) * (yBot - yTop); };
 
         // vertical frequency grid
@@ -245,15 +245,15 @@ public:
         {
             g.setColour (col::grid);
             g.drawHorizontalLine ((int) yOf ((float) d), 0.0f, W);
-            drawLabel (g, juce::String (d), { W - 40.0f, yOf ((float) d) - 6.0f, 34.0f, 12.0f },
-                       juce::Justification::centredRight, makeFont (8.5f), col::textDim);
+            drawLabel (g, juce::String (d), { W - 46.0f, yOf ((float) d) - 8.0f, 40.0f, 16.0f },
+                       juce::Justification::centredRight, mf (8.5f), col::textDim);
         }
         // frequency labels
         static const std::pair<double, const char*> labels[] = { { 50, "50" }, { 100, "100" }, { 200, "200" }, { 500, "500" },
                                                                  { 1000, "1k" }, { 2000, "2k" }, { 5000, "5k" }, { 10000, "10k" } };
         for (auto& l : labels)
-            drawLabel (g, l.second, { freqToX (l.first, W) - 20.0f, H - 15.0f, 40.0f, 12.0f },
-                       juce::Justification::centred, makeFont (8.5f), col::textDim);
+            drawLabel (g, l.second, { freqToX (l.first, W) - 24.0f, H - 19.0f, 48.0f, 16.0f },
+                       juce::Justification::centred, mf (8.5f), col::textDim);
 
         const int cols = (int) W;
         const double sr = eng.getSampleRate();
@@ -292,10 +292,10 @@ public:
         }
 
         // title / tilt
-        drawLabel (g, "SPECTRUM", { W - 110.0f, 6.0f, 102.0f, 12.0f }, juce::Justification::centredRight,
-                   makeFont (8.5f, true, 0.12f), col::white);
-        drawLabel (g, "TILT +" + juce::String (tilt, 1) + " dB/OCT", { W - 140.0f, 19.0f, 132.0f, 10.0f },
-                   juce::Justification::centredRight, makeFont (7.0f, false, 0.08f), col::textDim);
+        drawLabel (g, "SPECTRUM", { W - 130.0f, 6.0f, 122.0f, 16.0f }, juce::Justification::centredRight,
+                   mf (8.5f, true, 0.12f), col::white);
+        drawLabel (g, "TILT +" + juce::String (tilt, 1) + " dB/OCT", { W - 160.0f, 22.0f, 152.0f, 14.0f },
+                   juce::Justification::centredRight, mf (7.0f, false, 0.08f), col::textDim);
 
         // hover read-out
         if (hoverX >= 0.0f && hoverX <= W)
@@ -304,7 +304,7 @@ public:
             g.drawVerticalLine ((int) hoverX, yTop, yBot);
 
             const double f = xToFreq (hoverX, W);
-            const float bw = 76.0f, bh = 24.0f;
+            const float bw = 98.0f * std::max (1.0f, us), bh = 34.0f * std::max (1.0f, us);
             float bx = hoverX + 7.0f;
             if (bx + bw > W - 4.0f) bx = hoverX - 7.0f - bw;
             const juce::Rectangle<float> box (bx, yBot - bh - 6.0f, bw, bh);
@@ -312,10 +312,10 @@ public:
             g.fillRect (box);
             g.setColour (col::border);
             g.drawRect (box, 1.0f);
-            drawLabel (g, freqText (f), box.withHeight (12.0f).translated (0.0f, 2.0f).reduced (6.0f, 0.0f),
-                       juce::Justification::centredLeft, makeFont (8.5f, true), col::white);
-            drawLabel (g, noteName (f), box.withHeight (12.0f).translated (0.0f, 12.0f).reduced (6.0f, 0.0f),
-                       juce::Justification::centredLeft, makeFont (8.5f, true), col::blue);
+            drawLabel (g, freqText (f), box.withHeight (bh * 0.5f).translated (0.0f, 1.0f).reduced (7.0f, 0.0f),
+                       juce::Justification::centredLeft, mf (8.5f, true), col::white);
+            drawLabel (g, noteName (f), box.withHeight (bh * 0.5f).translated (0.0f, bh * 0.5f - 1.0f).reduced (7.0f, 0.0f),
+                       juce::Justification::centredLeft, mf (8.5f, true), col::blue);
         }
 
         g.setColour (col::border);
@@ -330,7 +330,7 @@ private:
 };
 
 //==============================================================================
-class SpectrogramView : public juce::Component
+class SpectrogramView : public ScaledView
 {
 public:
     static constexpr int imgW = 1200, imgH = 512;
@@ -378,11 +378,11 @@ public:
             const float y = H - freqToX (l.first, H);
             g.setColour (juce::Colours::white.withAlpha (0.07f));
             g.drawHorizontalLine ((int) y, 0.0f, W);
-            drawLabel (g, l.second, { 6.0f, y - 6.0f, 34.0f, 12.0f }, juce::Justification::centredLeft,
-                       makeFont (8.5f), col::text);
+            drawLabel (g, l.second, { 6.0f, y - 8.0f, 40.0f, 16.0f }, juce::Justification::centredLeft,
+                       mf (8.5f), col::text);
         }
-        drawLabel (g, "SPECTRO", { W - 110.0f, 6.0f, 102.0f, 12.0f }, juce::Justification::centredRight,
-                   makeFont (8.5f, true, 0.12f), col::white);
+        drawLabel (g, "SPECTRO", { W - 130.0f, 6.0f, 122.0f, 16.0f }, juce::Justification::centredRight,
+                   mf (8.5f, true, 0.12f), col::white);
         g.setColour (col::border);
         g.drawRect (getLocalBounds().toFloat(), 1.0f);
     }
@@ -430,7 +430,7 @@ private:
 };
 
 //==============================================================================
-class StereoView : public juce::Component
+class StereoView : public ScaledView
 {
 public:
     std::function<void()> onToggleAuto;
@@ -501,17 +501,17 @@ public:
         g.setColour (col::gridStrong.brighter (0.5f));
         g.drawEllipse (cx - R, cy - R, 2 * R, 2 * R, 1.0f);
 
-        const auto f = makeFont (8.5f, true);
-        drawLabel (g, "M", { cx - 10.0f, cy - R - 12.0f, 20.0f, 12.0f }, juce::Justification::centred, f, col::text);
-        drawLabel (g, "L", { cx - (R + 9.0f) * 0.7071f - 10.0f, cy - (R + 9.0f) * 0.7071f - 6.0f, 20.0f, 12.0f }, juce::Justification::centred, f, col::text);
-        drawLabel (g, "R", { cx + (R + 9.0f) * 0.7071f - 10.0f, cy - (R + 9.0f) * 0.7071f - 6.0f, 20.0f, 12.0f }, juce::Justification::centred, f, col::text);
-        drawLabel (g, "S", { cx + R - 10.0f, cy + 2.0f, 20.0f, 12.0f }, juce::Justification::centred, f, col::text);
+        const auto f = mf (8.5f, true);
+        drawLabel (g, "M", { cx - 10.0f, cy - R - 14.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
+        drawLabel (g, "L", { cx - (R + 9.0f) * 0.7071f - 10.0f, cy - (R + 9.0f) * 0.7071f - 8.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
+        drawLabel (g, "R", { cx + (R + 9.0f) * 0.7071f - 10.0f, cy - (R + 9.0f) * 0.7071f - 8.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
+        drawLabel (g, "S", { cx + R - 10.0f, cy + 2.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
 
         if (! trail.isNull()) g.drawImageAt (trail, 0, 0);
 
-        drawLabel (g, "STEREO", { 6.0f, 5.0f, 90.0f, 12.0f }, juce::Justification::centredLeft,
-                   makeFont (8.5f, true, 0.12f), col::white);
-        drawLabel (g, "AUTO SCALE", autoRect(), juce::Justification::centredRight, makeFont (7.0f, false, 0.08f),
+        drawLabel (g, "STEREO", { 8.0f, 6.0f, 110.0f, 16.0f }, juce::Justification::centredLeft,
+                   mf (8.5f, true, 0.12f), col::white);
+        drawLabel (g, "AUTO SCALE", autoRect(), juce::Justification::centredRight, mf (7.0f, false, 0.08f),
                    autoScale ? col::text : col::textDim);
         g.setColour (col::border);
         g.drawRect (getLocalBounds().toFloat(), 1.0f);
@@ -519,7 +519,7 @@ public:
 
 private:
     float radius() const { return std::min ((float) getWidth(), (float) getHeight()) * 0.5f * 0.89f; }
-    juce::Rectangle<float> autoRect() const { return { (float) getWidth() - 86.0f, (float) getHeight() - 17.0f, 80.0f, 12.0f }; }
+    juce::Rectangle<float> autoRect() const { return { (float) getWidth() - 104.0f, (float) getHeight() - 22.0f, 98.0f, 16.0f }; }
 
     juce::Image trail;
     bool autoScale = true;
@@ -527,7 +527,7 @@ private:
 };
 
 //==============================================================================
-class CorrelationView : public juce::Component
+class CorrelationView : public ScaledView
 {
 public:
     void set (float c, float widthPct, float bal) { corr = c; width = widthPct; balance = bal; repaint(); }
@@ -536,37 +536,38 @@ public:
     {
         drawPanel (g, getLocalBounds().toFloat());
         const float s = std::min ((float) getWidth() / 382.0f, (float) getHeight() / 58.0f);
-        g.addTransform (juce::AffineTransform::scale (s).translated (((float) getWidth() - 382.0f * s) * 0.5f, ((float) getHeight() - 58.0f * s) * 0.5f));
+        const float ox = ((float) getWidth() - 382.0f * s) * 0.5f, oy = ((float) getHeight() - 58.0f * s) * 0.5f;
+        auto Rc = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (ox + x * s, oy + y * s, w * s, h * s); };
 
         const juce::Colour vc = corr >= 0.5f ? col::green : (corr >= 0.0f ? col::amber : col::red);
-        drawLabel (g, "CORRELATION", { 6.0f, 4.0f, 150.0f, 12.0f }, juce::Justification::centredLeft, makeFont (8.0f, true, 0.12f), col::text);
-        drawLabel (g, (corr >= 0.0f ? "+" : "") + juce::String (corr, 2), { 290.0f, 4.0f, 86.0f, 12.0f }, juce::Justification::centredRight, makeFont (9.5f, true), vc);
+        drawLabel (g, "CORRELATION", Rc (6, 1, 150, 16), juce::Justification::centredLeft, mf (8.0f, true, 0.12f), col::text);
+        drawLabel (g, (corr >= 0.0f ? "+" : "") + juce::String (corr, 2), Rc (260, 0, 116, 18), juce::Justification::centredRight, mf (9.5f, true), vc);
 
-        const float x0 = 6.0f, x1 = 376.0f, y = 18.0f, h = 5.0f, xc = (x0 + x1) * 0.5f;
+        const float x0 = 6.0f, x1 = 376.0f, y = 20.0f, h = 5.0f, xc = (x0 + x1) * 0.5f;
         g.setColour (juce::Colour (0xff171a20));
-        g.fillRect (x0, y, x1 - x0, h);
+        g.fillRect (Rc (x0, y, x1 - x0, h));
         const float xv = xc + corr * (x1 - x0) * 0.5f;
         g.setColour (vc.withAlpha (0.9f));
-        g.fillRect (juce::Rectangle<float> (std::min (xc, xv), y, std::abs (xv - xc), h));
+        g.fillRect (Rc (std::min (xc, xv), y, std::abs (xv - xc), h));
         g.setColour (col::gridStrong);
-        g.fillRect (xc - 0.5f, y - 2.0f, 1.0f, h + 4.0f);
-        g.fillRect (x0 + (x1 - x0) * 0.25f - 0.5f, y, 1.0f, h);
-        g.fillRect (x0 + (x1 - x0) * 0.75f - 0.5f, y, 1.0f, h);
+        g.fillRect (Rc (xc - 0.5f, y - 2.0f, 1.0f, h + 4.0f));
+        g.fillRect (Rc (x0 + (x1 - x0) * 0.25f - 0.5f, y, 1.0f, h));
+        g.fillRect (Rc (x0 + (x1 - x0) * 0.75f - 0.5f, y, 1.0f, h));
         g.setColour (col::white);
-        g.fillRect (xv - 1.5f, y - 2.0f, 3.0f, h + 4.0f);
+        g.fillRect (Rc (xv - 1.5f, y - 2.0f, 3.0f, h + 4.0f));
 
-        const auto sf = makeFont (7.0f);
-        drawLabel (g, "-1", { x0 - 2.0f, 26.0f, 20.0f, 9.0f }, juce::Justification::centredLeft, sf, col::textDim);
-        drawLabel (g, "0", { xc - 10.0f, 26.0f, 20.0f, 9.0f }, juce::Justification::centred, sf, col::textDim);
-        drawLabel (g, "+1", { x1 - 18.0f, 26.0f, 20.0f, 9.0f }, juce::Justification::centredRight, sf, col::textDim);
+        const auto sf = mf (7.0f);
+        drawLabel (g, "-1", Rc (x0 - 2.0f, 26.0f, 24, 14), juce::Justification::centredLeft, sf, col::textDim);
+        drawLabel (g, "0", Rc (xc - 12.0f, 26.0f, 24, 14), juce::Justification::centred, sf, col::textDim);
+        drawLabel (g, "+1", Rc (x1 - 22.0f, 26.0f, 24, 14), juce::Justification::centredRight, sf, col::textDim);
 
-        drawLabel (g, "WIDTH", { 6.0f, 38.0f, 44.0f, 12.0f }, juce::Justification::centredLeft, makeFont (8.0f, true, 0.12f), col::text);
-        drawLabel (g, juce::String (juce::roundToInt (width)) + " %", { 46.0f, 38.0f, 60.0f, 12.0f }, juce::Justification::centredLeft, makeFont (9.0f, true), col::white);
+        drawLabel (g, "WIDTH", Rc (6, 41, 56, 16), juce::Justification::centredLeft, mf (8.0f, true, 0.12f), col::text);
+        drawLabel (g, juce::String (juce::roundToInt (width)) + " %", Rc (62, 41, 60, 16), juce::Justification::centredLeft, mf (9.0f, true), col::white);
 
         juce::String bt = std::abs (balance) < 0.015f ? juce::String ("C")
                                                        : juce::String (balance < 0 ? "L " : "R ") + juce::String (juce::roundToInt (std::abs (balance) * 100.0f));
-        drawLabel (g, "BAL", { 290.0f, 38.0f, 52.0f, 12.0f }, juce::Justification::centredRight, makeFont (8.0f, true, 0.12f), col::text);
-        drawLabel (g, bt, { 344.0f, 38.0f, 32.0f, 12.0f }, juce::Justification::centredRight, makeFont (9.0f, true), col::white);
+        drawLabel (g, "BAL", Rc (270, 41, 52, 16), juce::Justification::centredRight, mf (8.0f, true, 0.12f), col::text);
+        drawLabel (g, bt, Rc (326, 41, 50, 16), juce::Justification::centredRight, mf (9.0f, true), col::white);
     }
 
 private:
@@ -574,7 +575,7 @@ private:
 };
 
 //==============================================================================
-class MetersView : public juce::Component
+class MetersView : public ScaledView
 {
 public:
     struct Raw
@@ -613,24 +614,24 @@ public:
     {
         drawPanel (g, getLocalBounds().toFloat());
         const float s = scaleFactor();
-        g.addTransform (juce::AffineTransform::scale (s).translated (((float) getWidth() - 382.0f * s) * 0.5f, ((float) getHeight() - 262.0f * s) * 0.5f));
-
+        const float ox = ((float) getWidth() - 382.0f * s) * 0.5f, oy = ((float) getHeight() - 262.0f * s) * 0.5f;
+        auto Rc = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (ox + x * s, oy + y * s, w * s, h * s); };
         auto yOf = [] (float db) { return 30.0f + (-juce::jlimit (-60.0f, 2.5f, db)) * 3.55f; };
 
-        const auto tf = makeFont (8.0f, true, 0.12f);
-        drawLabel (g, "PEAK", { 28.0f, 6.0f, 36.0f, 12.0f }, juce::Justification::centred, tf, col::text);
-        drawLabel (g, "RMS", { 84.0f, 6.0f, 28.0f, 12.0f }, juce::Justification::centred, tf, col::text);
-        drawLabel (g, "LUFS", { 126.0f, 6.0f, 34.0f, 12.0f }, juce::Justification::centred, tf, col::text);
+        const auto tf = mf (8.0f, true, 0.12f);
+        drawLabel (g, "PEAK", Rc (16, 3, 62, 16), juce::Justification::centred, tf, col::text);
+        drawLabel (g, "RMS", Rc (72, 3, 52, 16), juce::Justification::centred, tf, col::text);
+        drawLabel (g, "LUFS", Rc (116, 3, 54, 16), juce::Justification::centred, tf, col::text);
 
         static const int ticks[] = { 0, -6, -12, -18, -24, -36, -48, -60 };
         for (int t : ticks)
-            drawLabel (g, juce::String (t), { 0.0f, yOf ((float) t) - 6.0f, 29.0f, 12.0f }, juce::Justification::centredRight,
-                       makeFont (7.5f), col::textDim);
+            drawLabel (g, juce::String (t), Rc (0, yOf ((float) t) - 8.0f, 30, 16), juce::Justification::centredRight,
+                       mf (7.5f), col::textDim);
 
         auto barBg = [&] (float x, float w)
         {
             g.setColour (juce::Colour (0xff060709));
-            g.fillRect (x, 20.0f, w, 223.0f);
+            g.fillRect (Rc (x, 20.0f, w, 223.0f));
         };
         const float bw = 12.5f, bBottom = 243.0f;
         const float px[2] = { 33.0f, 48.0f }, rx[2] = { 84.0f, 100.0f };
@@ -640,70 +641,71 @@ public:
             barBg (px[c], bw);
             const float yb = yOf (barDb[c]);
             g.setColour (juce::Colour (0xffc9ccd3));
-            g.fillRect (px[c], yb, bw, bBottom - yb);
+            g.fillRect (Rc (px[c], yb, bw, bBottom - yb));
             if (recentDb[c] > barDb[c] + 0.4f)
             {
                 const float yr = yOf (recentDb[c]);
                 g.setColour (col::amber);
-                g.fillRect (px[c], yr, bw, std::max (1.0f, yb - yr));
+                g.fillRect (Rc (px[c], yr, bw, std::max (1.0f, yb - yr)));
             }
             if (peakMaxDb[c] > -99.0f)
             {
                 g.setColour (col::white);
-                g.fillRect (px[c], yOf (peakMaxDb[c]) - 1.0f, bw, 2.0f);
+                g.fillRect (Rc (px[c], yOf (peakMaxDb[c]) - 1.0f, bw, 2.0f));
             }
 
             barBg (rx[c], bw);
             const float yr = yOf (rmsDb[c]);
             g.setColour (juce::Colour (0xff4a9be0));
-            g.fillRect (rx[c], yr, bw, bBottom - yr);
+            g.fillRect (Rc (rx[c], yr, bw, bBottom - yr));
         }
         barBg (136.0f, 14.0f);
         if (raw.lufsM > -99.0f)
         {
             const float ym = yOf (raw.lufsM);
             g.setColour (col::green);
-            g.fillRect (136.0f, ym, 14.0f, bBottom - ym);
+            g.fillRect (Rc (136.0f, ym, 14.0f, bBottom - ym));
         }
         if (raw.lufsI > -99.0f)
         {
             g.setColour (col::white);
-            g.fillRect (135.0f, yOf (raw.lufsI) - 1.0f, 16.0f, 2.0f);
+            g.fillRect (Rc (135.0f, yOf (raw.lufsI) - 1.0f, 16.0f, 2.0f));
         }
 
-        const auto lf = makeFont (8.0f, true);
-        drawLabel (g, "L", { px[0] - 2.0f, 245.0f, bw + 4.0f, 12.0f }, juce::Justification::centred, lf, col::text);
-        drawLabel (g, "R", { px[1] - 2.0f, 245.0f, bw + 4.0f, 12.0f }, juce::Justification::centred, lf, col::text);
-        drawLabel (g, "L", { rx[0] - 2.0f, 245.0f, bw + 4.0f, 12.0f }, juce::Justification::centred, lf, col::text);
-        drawLabel (g, "R", { rx[1] - 2.0f, 245.0f, bw + 4.0f, 12.0f }, juce::Justification::centred, lf, col::text);
-        drawLabel (g, "M", { 134.0f, 245.0f, 18.0f, 12.0f }, juce::Justification::centred, lf, col::text);
+        const auto lf = mf (8.0f, true);
+        drawLabel (g, "L", Rc (px[0] - 3.0f, 244.0f, bw + 6.0f, 16), juce::Justification::centred, lf, col::text);
+        drawLabel (g, "R", Rc (px[1] - 3.0f, 244.0f, bw + 6.0f, 16), juce::Justification::centred, lf, col::text);
+        drawLabel (g, "L", Rc (rx[0] - 3.0f, 244.0f, bw + 6.0f, 16), juce::Justification::centred, lf, col::text);
+        drawLabel (g, "R", Rc (rx[1] - 3.0f, 244.0f, bw + 6.0f, 16), juce::Justification::centred, lf, col::text);
+        drawLabel (g, "M", Rc (133.0f, 244.0f, 20, 16), juce::Justification::centred, lf, col::text);
 
         // numeric read-outs
-        const float lx = 169.0f;
+        const float lx = 166.0f;
         const float rowY[6] = { 31.0f, 61.0f, 91.0f, 120.0f, 150.0f, 180.0f };
         const char* names[6] = { "PEAK MAX", "TRUE PEAK", "RMS", "LUFS M", "LUFS S", "LUFS I" };
         for (int i = 0; i < 6; ++i)
-            drawLabel (g, names[i], { lx, rowY[i] - 7.0f, 90.0f, 14.0f }, juce::Justification::centredLeft, makeFont (8.0f, true, 0.12f), col::text);
+            drawLabel (g, names[i], Rc (lx, rowY[i] - 9.0f, 100, 18), juce::Justification::centredLeft, mf (8.0f, true, 0.12f), col::text);
 
-        const auto vf = makeFont (10.5f, true);
+        const auto vf = mf (10.5f, true);
         auto two = [&] (int row, const juce::String& a, const juce::String& b, juce::Colour c)
         {
-            drawLabel (g, a, { 250.0f, rowY[row] - 8.0f, 92.0f, 16.0f }, juce::Justification::centredRight, vf, c);
-            drawLabel (g, b, { 300.0f, rowY[row] - 8.0f, 76.0f, 16.0f }, juce::Justification::centredRight, vf, c);
+            drawLabel (g, a, Rc (258, rowY[row] - 10.0f, 56, 20), juce::Justification::centredRight, vf, c);
+            drawLabel (g, b, Rc (318, rowY[row] - 10.0f, 58, 20), juce::Justification::centredRight, vf, c);
         };
         two (0, fmtDb (peakMaxDb[0]), fmtDb (peakMaxDb[1]), col::white);
-        drawLabel (g, fmtDb (tpDb) + " dBTP", { 250.0f, rowY[1] - 8.0f, 126.0f, 16.0f }, juce::Justification::centredRight, vf,
+        drawLabel (g, fmtDb (tpDb) + " dBTP", Rc (250, rowY[1] - 10.0f, 126, 20), juce::Justification::centredRight, vf,
                    tpDb >= -1.0f ? col::red : col::white);
         two (2, fmtDb (rmsDb[0]), fmtDb (rmsDb[1]), col::blue.brighter (0.1f));
-        drawLabel (g, fmtDb (raw.lufsM), { 250.0f, rowY[3] - 8.0f, 126.0f, 16.0f }, juce::Justification::centredRight, vf, col::green);
-        drawLabel (g, fmtDb (raw.lufsS), { 250.0f, rowY[4] - 8.0f, 126.0f, 16.0f }, juce::Justification::centredRight, vf, col::green);
-        drawLabel (g, fmtDb (raw.lufsI), { 250.0f, rowY[5] - 9.0f, 126.0f, 18.0f }, juce::Justification::centredRight, makeFont (12.5f, true), col::white);
+        drawLabel (g, fmtDb (raw.lufsM), Rc (250, rowY[3] - 10.0f, 126, 20), juce::Justification::centredRight, vf, col::green);
+        drawLabel (g, fmtDb (raw.lufsS), Rc (250, rowY[4] - 10.0f, 126, 20), juce::Justification::centredRight, vf, col::green);
+        drawLabel (g, fmtDb (raw.lufsI), Rc (250, rowY[5] - 11.0f, 126, 22), juce::Justification::centredRight, mf (12.5f, true), col::white);
 
         g.setColour (resetHover ? juce::Colour (0xff1a1d24) : juce::Colour (0xff12141a));
-        g.fillRoundedRectangle (resetRect, 1.5f);
+        g.fillRoundedRectangle (Rc (resetRect.getX(), resetRect.getY(), resetRect.getWidth(), resetRect.getHeight()), 1.5f);
         g.setColour (resetHover ? col::gridStrong.brighter (0.5f) : col::border);
-        g.drawRoundedRectangle (resetRect.reduced (0.5f), 1.5f, 1.0f);
-        drawLabel (g, "RESET", resetRect, juce::Justification::centred, makeFont (8.0f, true, 0.12f), resetHover ? col::white : col::text);
+        g.drawRoundedRectangle (Rc (resetRect.getX(), resetRect.getY(), resetRect.getWidth(), resetRect.getHeight()).reduced (0.5f), 1.5f, 1.0f);
+        drawLabel (g, "RESET", Rc (resetRect.getX(), resetRect.getY(), resetRect.getWidth(), resetRect.getHeight()),
+                   juce::Justification::centred, mf (8.0f, true, 0.12f), resetHover ? col::white : col::text);
     }
 
 private:
@@ -724,7 +726,7 @@ private:
     Raw raw { 0, 0, 0, 0, 0, 0, 0, -100, -100, -100 };
     float barDb[2] = { -100, -100 }, recentDb[2] = { -100, -100 }, holdT[2] = { 0, 0 };
     float peakMaxDb[2] = { -100, -100 }, rmsDb[2] = { -100, -100 }, tpDb = -100;
-    const juce::Rectangle<float> resetRect { 171.0f, 230.0f, 204.0f, 22.0f };
+    const juce::Rectangle<float> resetRect { 171.0f, 228.0f, 204.0f, 26.0f };
     bool resetHover = false;
 };
 } // namespace wss
