@@ -12,16 +12,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Trova il progetto
+        shell: pwsh
+        run: |
+          $cm = Get-ChildItem -Path . -Recurse -Filter CMakeLists.txt | Select-Object -First 1
+          if (-not $cm) { throw "CMakeLists.txt non trovato nel repository" }
+          Write-Host "Progetto in: $($cm.DirectoryName)"
+          "PROJECT_DIR=$($cm.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Configure
-        run: cmake -S . -B build -A x64
+        shell: pwsh
+        run: cmake -S "$env:PROJECT_DIR" -B "$env:GITHUB_WORKSPACE/build" -A x64
 
       - name: Build (Release)
-        run: cmake --build build --config Release --parallel
+        shell: pwsh
+        run: cmake --build "$env:GITHUB_WORKSPACE/build" --config Release --parallel
 
       - name: Package VST3
         shell: pwsh
         run: |
-          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "*.vst3" | Select-Object -First 1
+          $vst = Get-ChildItem -Path "$env:GITHUB_WORKSPACE/build" -Recurse -Directory -Filter "*.vst3" | Select-Object -First 1
           if (-not $vst) { throw "VST3 non trovato" }
           New-Item -ItemType Directory -Force -Path "out" | Out-Null
           Copy-Item -Path $vst.FullName -Destination "out/WSS ProScope.vst3" -Recurse
