@@ -1,0 +1,102 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace wss
+{
+namespace col
+{
+    inline const juce::Colour bg         { 0xff0a0b0f };
+    inline const juce::Colour panel      { 0xff0d0f13 };
+    inline const juce::Colour border     { 0xff2a2d35 };
+    inline const juce::Colour grid       { 0xff171a20 };
+    inline const juce::Colour gridStrong { 0xff2c3039 };
+    inline const juce::Colour text       { 0xff8a8f9b };
+    inline const juce::Colour textDim    { 0xff585d68 };
+    inline const juce::Colour white      { 0xfff3f5f9 };
+    inline const juce::Colour blue       { 0xff4da3ff };
+    inline const juce::Colour green      { 0xff52dba6 };
+    inline const juce::Colour red        { 0xffff6f61 };
+    inline const juce::Colour amber      { 0xffe9a94b };
+}
+
+inline juce::Font makeFont (float height, bool bold = false, float kerning = 0.0f)
+{
+    juce::FontOptions o ("Segoe UI", height, bold ? juce::Font::bold : juce::Font::plain);
+    return juce::Font (o).withExtraKerningFactor (kerning);
+}
+
+inline void drawLabel (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r,
+                       juce::Justification j, const juce::Font& f, juce::Colour c)
+{
+    g.setFont (f);
+    g.setColour (c);
+    g.drawText (t, r, j, false);
+}
+
+inline void drawPanel (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (col::panel);
+    g.fillRect (r);
+    g.setColour (col::border);
+    g.drawRect (r, 1.0f);
+}
+
+inline juce::String fmtDb (float v, int decimals = 1)
+{
+    if (v <= -99.0f) return "-inf";
+    return juce::String (v, decimals);
+}
+
+//==============================================================================
+class ProLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    ProLookAndFeel()
+    {
+        setColour (juce::TextButton::textColourOffId, col::text);
+        setColour (juce::TextButton::textColourOnId, juce::Colour (0xff0b0c10));
+    }
+
+    void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&,
+                               bool hover, bool) override
+    {
+        auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+        const bool on = b.getToggleState();
+        g.setColour (on ? juce::Colour (0xffeceef2) : juce::Colour (0xff12141a).brighter (hover ? 0.1f : 0.0f));
+        g.fillRoundedRectangle (r, 1.5f);
+        g.setColour (on ? juce::Colour (0xffeceef2) : (hover ? col::gridStrong.brighter (0.4f) : col::border));
+        g.drawRoundedRectangle (r, 1.5f, 1.0f);
+    }
+
+    juce::Font getTextButtonFont (juce::TextButton&, int h) override
+    {
+        return makeFont ((float) h * 0.5f, true, 0.08f);
+    }
+
+    void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
+                           float startAngle, float endAngle, juce::Slider&) override
+    {
+        auto b = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h);
+        const float r = std::min (b.getWidth(), b.getHeight()) * 0.5f - 2.0f;
+        const auto c = b.getCentre();
+        const float a = startAngle + pos * (endAngle - startAngle);
+
+        g.setColour (juce::Colour (0xff12141a));
+        g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
+
+        // faint track
+        juce::Path track;
+        track.addCentredArc (c.x, c.y, r - 4.0f, r - 4.0f, 0.0f, startAngle, endAngle, true);
+        g.setColour (col::gridStrong);
+        g.strokePath (track, juce::PathStrokeType (1.0f));
+
+        g.setColour (col::white.withAlpha (0.92f));
+        g.drawEllipse (c.x - r, c.y - r, 2 * r, 2 * r, 1.6f);
+
+        const juce::Point<float> p0 (c.x + r * 0.30f * std::sin (a), c.y - r * 0.30f * std::cos (a));
+        const juce::Point<float> p1 (c.x + r * 0.78f * std::sin (a), c.y - r * 0.78f * std::cos (a));
+        g.drawLine ({ p0, p1 }, 2.0f);
+    }
+};
+} // namespace wss
