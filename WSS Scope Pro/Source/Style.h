@@ -11,8 +11,8 @@ namespace col
     inline const juce::Colour border     { 0xff2a2d35 };
     inline const juce::Colour grid       { 0xff171a20 };
     inline const juce::Colour gridStrong { 0xff2c3039 };
-    inline const juce::Colour text       { 0xff8a8f9b };
-    inline const juce::Colour textDim    { 0xff585d68 };
+    inline const juce::Colour text       { 0xffa3a9b6 };
+    inline const juce::Colour textDim    { 0xff7d8493 };
     inline const juce::Colour white      { 0xfff3f5f9 };
     inline const juce::Colour blue       { 0xff4da3ff };
     inline const juce::Colour green      { 0xff52dba6 };
@@ -22,9 +22,30 @@ namespace col
 
 inline juce::Font makeFont (float height, bool bold = false, float kerning = 0.0f)
 {
-    juce::FontOptions o ("Segoe UI", height, bold ? juce::Font::bold : juce::Font::plain);
-    return juce::Font (o).withExtraKerningFactor (kerning);
+    // whole-pixel heights, never below 10 px: keeps the text crisp and readable
+    const float px = juce::jmax (10.0f, std::round (height));
+    juce::FontOptions o ("Segoe UI", px, bold ? juce::Font::bold : juce::Font::plain);
+    return juce::Font (o).withExtraKerningFactor (kerning * 0.6f);
 }
+
+// text scale grows with the window (1.0 at the smallest sizes)
+inline float uiScaleFor (int w, int h)
+{
+    return juce::jmax (1.0f, juce::jmin ((float) w / 1280.0f, (float) h / 661.0f) * 1.1f);
+}
+
+class ScaledView : public juce::Component
+{
+public:
+    void setUiScale (float s)
+    {
+        if (! juce::approximatelyEqual (s, us)) { us = s; repaint(); }
+    }
+
+protected:
+    float us = 1.0f;
+    juce::Font mf (float h, bool bold = false, float kern = 0.0f) const { return makeFont (h * us * 1.3f, bold, kern); }
+};
 
 inline void drawLabel (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r,
                        juce::Justification j, const juce::Font& f, juce::Colour c)
@@ -71,7 +92,7 @@ public:
 
     juce::Font getTextButtonFont (juce::TextButton&, int h) override
     {
-        return makeFont ((float) h * 0.5f, true, 0.08f);
+        return makeFont ((float) h * 0.62f, true, 0.08f);
     }
 
     void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
