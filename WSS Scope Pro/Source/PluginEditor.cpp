@@ -77,10 +77,10 @@ ProScopeEditor::ProScopeEditor (ProScopeProcessor& p)
     autoAtt.sendInitialUpdate();
 
     setResizable (true, true);
-    setResizeLimits (760, 400, 4096, 2304);
-    const int w = (int) proc.apvts.state.getProperty ("uiW", 1100);
-    const int h = (int) proc.apvts.state.getProperty ("uiH", 568);
-    setSize (jlimit (760, 4096, w), jlimit (400, 2304, h));
+    setResizeLimits (900, 480, 4096, 2304);
+    const int w = (int) proc.apvts.state.getProperty ("uiW", 1200);
+    const int h = (int) proc.apvts.state.getProperty ("uiH", 620);
+    setSize (jlimit (900, 4096, w), jlimit (480, 2304, h));
 
     proc.displayActive = true;
     lastTick = Time::getMillisecondCounterHiRes();
@@ -98,31 +98,32 @@ ProScopeEditor::~ProScopeEditor()
 void ProScopeEditor::paint (Graphics& g)
 {
     const float W = (float) getWidth(), H = (float) getHeight();
-    const float sx = W / refW, sy = H / refH, s = jmin (sx, sy);
+    const float sx = W / refW, sy = H / refH;
+    const float us = wss::uiScaleFor (getWidth(), getHeight()) * 1.3f;
     g.fillAll (wss::col::bg);
 
     // header (title left, section list right)
-    wss::drawLabel (g, "WSS PROSCOPE", { 12.0f * sx, 18.0f * sy, 300.0f * sx, 22.0f * sy }, Justification::centredLeft,
-                    wss::makeFont (12.5f * s, true, 0.14f), wss::col::white);
-    wss::drawLabel (g, "WAVEFORM / SPECTRUM / LOUDNESS / STEREO", { W - 420.0f * sx, 22.0f * sy, 412.0f * sx, 16.0f * sy },
-                    Justification::centredRight, wss::makeFont (7.5f * s, false, 0.1f), wss::col::textDim);
+    wss::drawLabel (g, "WSS PROSCOPE", { 12.0f * sx, 14.0f * sy, 360.0f * sx, 26.0f * sy }, Justification::centredLeft,
+                    wss::makeFont (12.5f * us, true, 0.14f), wss::col::white);
+    wss::drawLabel (g, "WAVEFORM / SPECTRUM / LOUDNESS / STEREO", { W - 520.0f * sx, 18.0f * sy, 512.0f * sx, 20.0f * sy },
+                    Justification::centredRight, wss::makeFont (7.5f * us, false, 0.1f), wss::col::textDim);
 
     // knob captions and values
-    const float tCx = 437.0f * sx, zCx = 509.0f * sx;
-    const auto cap = wss::makeFont (8.0f * s, true, 0.14f);
-    const auto val = wss::makeFont (9.5f * s, true);
-    wss::drawLabel (g, "TIME", { tCx - 40.0f * sx, 579.0f * sy, 80.0f * sx, 14.0f * sy }, Justification::centred, cap, wss::col::text);
-    wss::drawLabel (g, "ZOOM", { zCx - 40.0f * sx, 579.0f * sy, 80.0f * sx, 14.0f * sy }, Justification::centred, cap, wss::col::text);
-    wss::drawLabel (g, String (timeKnob.getValue(), 1) + " s", { tCx - 40.0f * sx, 636.0f * sy, 80.0f * sx, 16.0f * sy }, Justification::centred, val, wss::col::white);
+    const float tCx = 540.0f * sx, zCx = 624.0f * sx;
+    const auto cap = wss::makeFont (8.0f * us, true, 0.14f);
+    const auto val = wss::makeFont (9.5f * us, true);
+    wss::drawLabel (g, "TIME", { tCx - 44.0f * sx, 573.0f * sy, 88.0f * sx, 18.0f * sy }, Justification::centred, cap, wss::col::text);
+    wss::drawLabel (g, "ZOOM", { zCx - 44.0f * sx, 573.0f * sy, 88.0f * sx, 18.0f * sy }, Justification::centred, cap, wss::col::text);
+    wss::drawLabel (g, String (timeKnob.getValue(), 1) + " s", { tCx - 50.0f * sx, 634.0f * sy, 100.0f * sx, 20.0f * sy }, Justification::centred, val, wss::col::white);
     const double z = zoomKnob.getValue();
-    wss::drawLabel (g, String (z >= 0.0 ? "+" : "") + String (z, 1) + " dB", { zCx - 40.0f * sx, 636.0f * sy, 80.0f * sx, 16.0f * sy },
+    wss::drawLabel (g, String (z >= 0.0 ? "+" : "") + String (z, 1) + " dB", { zCx - 50.0f * sx, 634.0f * sy, 100.0f * sx, 20.0f * sy },
                     Justification::centred, val, wss::col::white);
 
     if (logo.isValid())
     {
         g.setImageResamplingQuality (Graphics::highResamplingQuality);
         g.setOpacity (0.92f);
-        g.drawImage (logo, Rectangle<float> (1200.0f * sx, 588.0f * sy, 56.0f * sx, 56.0f * sy), RectanglePlacement::xRight | RectanglePlacement::yMid);
+        g.drawImage (logo, Rectangle<float> (1190.0f * sx, 580.0f * sy, 66.0f * sx, 66.0f * sy), RectanglePlacement::xRight | RectanglePlacement::yMid);
     }
 }
 
@@ -159,18 +160,23 @@ void ProScopeEditor::layoutViews()
     corrView.setBounds (R (886, 242, 382, 58));
     metersView.setBounds (R (886, 308, 382, 262));
 
-    btnScroll.setBounds (R (12, 582, 66, 16));
-    btnScope.setBounds (R (87, 582, 64, 16));
-    btnWave.setBounds (R (172, 582, 64, 16));
-    btnSpectrum.setBounds (R (247, 582, 64, 16));
-    btnSpectro.setBounds (R (321, 582, 64, 16));
-    btnLR.setBounds (R (12, 612, 66, 16));
-    btnFreeze.setBounds (R (87, 612, 64, 16));
-    btnPlusWave.setBounds (R (247, 612, 64, 16));
+    btnScroll.setBounds (R (12, 580, 84, 22));
+    btnScope.setBounds (R (102, 580, 84, 22));
+    btnWave.setBounds (R (206, 580, 84, 22));
+    btnSpectrum.setBounds (R (296, 580, 96, 22));
+    btnSpectro.setBounds (R (398, 580, 96, 22));
+    btnLR.setBounds (R (12, 610, 84, 22));
+    btnFreeze.setBounds (R (102, 610, 84, 22));
+    btnPlusWave.setBounds (R (296, 610, 96, 22));
     btnPlusWave.setEnabled (mode != 0);
 
-    timeKnob.setBounds (R (417, 592, 40, 40));
-    zoomKnob.setBounds (R (489, 592, 40, 40));
+    timeKnob.setBounds (R (518, 590, 44, 44));
+    zoomKnob.setBounds (R (602, 590, 44, 44));
+
+    const float us = wss::uiScaleFor (getWidth(), getHeight());
+    for (auto* v : std::initializer_list<wss::ScaledView*> { &waveTop, &waveMain, &spectrumView, &spectrogramView,
+                                                            &stereoView, &corrView, &metersView })
+        v->setUiScale (us);
 
     lastMode = mode;
     lastShowWave = strip;
@@ -189,12 +195,12 @@ void ProScopeEditor::toggleExpanded()
         prevW = getWidth(); prevH = getHeight();
         const auto* d = Desktop::getInstance().getDisplays().getDisplayForPoint (getScreenBounds().getCentre());
         const auto area = d != nullptr ? d->userArea : Rectangle<int> (0, 0, 1920, 1080);
-        setSize (jmax (760, area.getWidth() - 16), jmax (400, area.getHeight() - 90));
+        setSize (jmax (900, area.getWidth() - 16), jmax (480, area.getHeight() - 90));
         expanded = true;
     }
     else
     {
-        setSize (prevW > 0 ? prevW : 1100, prevH > 0 ? prevH : 568);
+        setSize (prevW > 0 ? prevW : 1200, prevH > 0 ? prevH : 620);
         expanded = false;
     }
 }
