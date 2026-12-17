@@ -1,0 +1,33 @@
+name: Build WSS ProScope (VST3, Windows)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: Package VST3
+        shell: pwsh
+        run: |
+          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "*.vst3" | Select-Object -First 1
+          if (-not $vst) { throw "VST3 non trovato" }
+          New-Item -ItemType Directory -Force -Path "out" | Out-Null
+          Copy-Item -Path $vst.FullName -Destination "out/WSS ProScope.vst3" -Recurse
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WSS-ProScope-VST3-Windows
+          path: out
