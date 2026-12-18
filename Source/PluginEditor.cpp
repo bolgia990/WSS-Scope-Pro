@@ -100,9 +100,14 @@ void ProScopeEditor::paint (Graphics& g)
     const float W = (float) getWidth(), H = (float) getHeight();
     const float sx = W / refW, sy = H / refH;
     const float us = wss::uiScaleFor (getWidth(), getHeight()) * 1.3f;
-    if (starsImg.isValid()) g.drawImageAt (starsImg, 0, 0); else g.fillAll (wss::col::bg);
-    if (titleImg.isValid()) g.drawImageAt (titleImg, titlePos.x, titlePos.y);
-    if (logoImg.isValid())  g.drawImageAt (logoImg, logoPos.x, logoPos.y);
+    auto drawPhys = [&] (const Image& img, Point<int> pos)
+    {
+        g.drawImage (img, Rectangle<float> ((float) pos.x, (float) pos.y, (float) img.getWidth() / backdropScale,
+                                            (float) img.getHeight() / backdropScale), RectanglePlacement::stretchToFit);
+    };
+    if (starsImg.isValid()) drawPhys (starsImg, { 0, 0 }); else g.fillAll (wss::col::bg);
+    if (titleImg.isValid()) drawPhys (titleImg, titlePos);
+    if (logoImg.isValid())  drawPhys (logoImg, logoPos);
 
     // knob captions and values
     const float tCx = 540.0f * sx, zCx = 624.0f * sx;
@@ -110,7 +115,7 @@ void ProScopeEditor::paint (Graphics& g)
     const auto val = wss::makeFont (9.5f * us, true);
     wss::drawLabel (g, "TIME", { tCx - 44.0f * sx, 573.0f * sy, 88.0f * sx, 18.0f * sy }, Justification::centred, cap, wss::col::text);
     wss::drawLabel (g, "ZOOM", { zCx - 44.0f * sx, 573.0f * sy, 88.0f * sx, 18.0f * sy }, Justification::centred, cap, wss::col::text);
-    wss::drawLabel (g, String (timeKnob.getValue(), 1) + " s", { tCx - 50.0f * sx, 634.0f * sy, 100.0f * sx, 20.0f * sy }, Justification::centred, val, wss::col::white);
+    wss::drawLabel (g, timeKnob.getValue() < 1.0 ? String (roundToInt (timeKnob.getValue() * 1000.0)) + " ms" : String (timeKnob.getValue(), 1) + " s", { tCx - 50.0f * sx, 634.0f * sy, 100.0f * sx, 20.0f * sy }, Justification::centred, val, wss::col::white);
     const double z = zoomKnob.getValue();
     wss::drawLabel (g, String (z >= 0.0 ? "+" : "") + String (z, 1) + " dB", { zCx - 50.0f * sx, 634.0f * sy, 100.0f * sx, 20.0f * sy },
                     Justification::centred, val, wss::col::white);
@@ -240,6 +245,7 @@ void ProScopeEditor::timerCallback()
     if (mode != lastMode || strip != lastShowWave)
         layoutViews();
 
+    if (! approximatelyEqual (wss::displayScaleFor (*this), backdropScale)) backdropDirty = true;
     if (backdropDirty) rebuildBackdrop();
 
     // ---- distribute
@@ -282,9 +288,13 @@ void ProScopeEditor::rebuildBackdrop()
     const int W = getWidth(), H = getHeight();
     if (W < 10 || H < 10) return;
     const float sx = (float) W / refW, sy = (float) H / refH, k = wss::uiScaleFor (W, H);
+    const float sc = wss::displayScaleFor (*this);
+    backdropScale = sc;
+    stereoView.setPixelScale (sc);
 
     // deep-space background: pure black with fixed, scattered stars
-    starsImg = Image (Image::RGB, W, H, true);
+    const int PW = (int) std::ceil ((float) W * sc), PH = (int) std::ceil ((float) H * sc);
+    starsImg = Image (Image::RGB, PW, PH, true);
     {
         Graphics g (starsImg);
         g.fillAll (Colours::black);
@@ -292,7 +302,7 @@ void ProScopeEditor::rebuildBackdrop()
         const int n = W * H / 650;
         for (int i = 0; i < n; ++i)
         {
-            const int x = r.nextInt (W), y = r.nextInt (H);
+            const int x = r.nextInt (PW), y = r.nextInt (PH);
             float b = r.nextFloat();
             b = b * b * 0.85f + 0.10f;
             g.setColour (Colour::fromFloatRGBA (1.0f, 0.97f + 0.03f * r.nextFloat(), 0.94f + 0.06f * r.nextFloat(), b));
@@ -311,9 +321,9 @@ void ProScopeEditor::rebuildBackdrop()
     const int tpad = (int) std::ceil (th * 0.6f);
     const String title = "WSS PROSCOPE";
     const int tw = (int) std::ceil (wss::LogoFont::textWidth (title, th));
-    titleImg = wss::renderGlowImage (tw, (int) th, tpad, th * 0.22f, th * 0.07f, [&] (Graphics& g)
+    titleImg = wss::renderGlowImage (tw, (int) th, tpad, th * 0.22f, th * 0.07f, sc, [&] (Graphics& g)
     {
-        wss::LogoFont::draw (g, title, 0.0f, 0.0f, th, Colours::white);
+        wss::LogoFont::draw (g, title, 0.0f, 0.0f, th, Colours::white, sc);
     });
     titlePos = { roundToInt (12.0f * sx) - tpad, roundToInt (12.0f * sy) - tpad };
 
@@ -322,12 +332,12 @@ void ProScopeEditor::rebuildBackdrop()
     {
         const int lh = roundToInt (62.0f * sy);
         const int lw = roundToInt ((float) lh * (float) logo.getWidth() / (float) logo.getHeight());
-        const auto scaled = logo.rescaled (lw, lh, Graphics::highResamplingQuality);
+        const auto scaled = logo.rescaled (roundToInt ((float) lw * sc), roundToInt ((float) lh * sc), Graphics::highResamplingQuality);
         const int lpad = (int) std::ceil ((float) lh * 0.3f);
-        logoImg = wss::renderGlowImage (lw, lh, lpad, (float) lh * 0.09f, (float) lh * 0.03f, [&] (Graphics& g)
+        logoImg = wss::renderGlowImage (lw, lh, lpad, (float) lh * 0.09f, (float) lh * 0.03f, sc, [&] (Graphics& g)
         {
             g.setColour (Colours::white);
-            g.drawImageAt (scaled, 0, 0, true);
+            g.drawImage (scaled, Rectangle<float> (0.0f, 0.0f, (float) lw, (float) lh), RectanglePlacement::stretchToFit, true);
         });
         logoPos = { roundToInt (1256.0f * sx) - lw - lpad, roundToInt (586.0f * sy) - lpad };
     }

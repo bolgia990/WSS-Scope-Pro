@@ -36,9 +36,12 @@ public:
         }
 
         float windowMs = 0.0f;
-        if (! scopeMode)
+        dots = false;
+        const long long rawN = (long long) std::llround ((double) time * sampleRate);
+        const bool useRaw = scopeMode || rawN <= 32768;
+        if (! useRaw)
         {
-            const int S = juce::jlimit (1, WaveformHistory::capacity - 2, (int) std::lround (time * WaveformHistory::slicesPerSecond));
+            const int S = juce::jlimit (1, hist.getCapacity() - 2, (int) std::lround ((double) time * hist.slicesPerSec()));
             for (int x = 0; x < W; ++x)
             {
                 const auto s = hist.aggregate (x, W, S);
@@ -48,13 +51,13 @@ public:
         }
         else
         {
-            const int N = juce::jlimit (64, 30000, (int) std::lround (time * 0.005 * sampleRate));
+            // sample-accurate view (oscilloscope, or very short scrolling windows)
+            const int N = scopeMode ? juce::jlimit (64, 30000, (int) std::lround (time * 0.005 * sampleRate))
+                                    : juce::jlimit (8, 32768, (int) rawN);
             windowMs = (float) (1000.0 * N / sampleRate);
-            scope.getWindow (N, ! lr, sL, sR);
-            auto sample = [&] (int lane, int i)
-            {
-                return lr ? (lane == 0 ? sL[(size_t) i] : sR[(size_t) i]) : 0.5f * (sL[(size_t) i] + sR[(size_t) i]);
-            };
+            if (scopeMode) scope.getWindow (N, ! lr, sL, sR);
+            else           scope.getRecent (N, sL, sR);
+            rawCount = N;
             for (int c = 0; c < lanes; ++c)
                 for (int x = 0; x < W; ++x)
                 {
@@ -62,8 +65,8 @@ public:
                     {
                         const int i0 = (int) ((long long) x * N / W);
                         const int i1 = std::min (N - 1, (int) ((long long) (x + 1) * N / W));
-                        float lo = sample (c, i0), hi = lo;
-                        for (int i = i0 + 1; i <= i1; ++i) { const float v = sample (c, i); lo = std::min (lo, v); hi = std::max (hi, v); }
+                        float lo = rawSample (c, i0), hi = lo;
+                        for (int i = i0 + 1; i <= i1; ++i) { const float v = rawSample (c, i); lo = std::min (lo, v); hi = std::max (hi, v); }
                         mn[c][(size_t) x] = lo; mx[c][(size_t) x] = hi;
                     }
                     else
@@ -71,10 +74,11 @@ public:
                         const float p = (float) x * (float) (N - 1) / (float) std::max (1, W - 1);
                         const int i0 = (int) p; const int i1 = std::min (N - 1, i0 + 1);
                         const float fr = p - (float) i0;
-                        const float v = sample (c, i0) * (1.0f - fr) + sample (c, i1) * fr;
+                        const float v = rawSample (c, i0) * (1.0f - fr) + rawSample (c, i1) * fr;
                         mn[c][(size_t) x] = mx[c][(size_t) x] = v;
                     }
                 }
+            dots = N > 1 && (long long) N * 6 <= W;
         }
 
         float peakAbs = 0.0f;
@@ -92,7 +96,7 @@ public:
             g.drawVerticalLine ((int) x, 0.0f, (float) H);
             const float back = (1.0f - (float) k / 4.0f);
             juce::String t = scopeMode ? "-" + juce::String (windowMs * back, 1) + " ms"
-                                       : "-" + juce::String (time * back, 1) + " s";
+                                       : "-" + juce::String (time * back, time < 1.0f ? 3 : 1) + " s";
             drawLabel (g, t, { x + 5.0f, (float) H - 22.0f, 90.0f, 16.0f }, juce::Justification::centredLeft,
                        mf (8.5f), col::textDim);
         }
@@ -126,6 +130,17 @@ public:
             g.drawHorizontalLine ((int) cy, 0.0f, (float) W);
 
             drawEnvelope (g, mn[c], mx[c], cy, halfH, gain);
+
+            if (dots)
+            {
+                g.setColour (col::white);
+                for (int i = 0; i < rawCount; ++i)
+                {
+                    const float xx = (float) i * (float) (W - 1) / (float) std::max (1, rawCount - 1) + 0.5f;
+                    const float yy = cy - juce::jlimit (-1.05f, 1.05f, rawSample (c, i) * gain) * halfH;
+                    g.fillEllipse (xx - 2.3f, yy - 2.3f, 4.6f, 4.6f);
+                }
+            }
         }
 
         // peak label
@@ -150,7 +165,7 @@ private:
         juce::Path p;
         p.startNewSubPath (0.5f, yTop (0));
         for (int i = 1; i < W; ++i) p.lineTo ((float) i + 0.5f, yTop (i));
-        for (int i = W - 1; i >= 0; --i) p.lineTo ((float) i + 0.5f, std::max (yBot (i), yTop (i) + 0.9f));
+        for (int i = W - 1; i >= 0; --i) p.lineTo ((float) i + 0.5f, std::max (yBot (i), yTop (i) + 1.6f));
         p.closeSubPath();
 
         g.setColour (col::blue.withAlpha (0.55f));
@@ -159,8 +174,15 @@ private:
         g.fillPath (p);
     }
 
+    float rawSample (int lane, int i) const
+    {
+        return lr ? (lane == 0 ? sL[(size_t) i] : sR[(size_t) i]) : 0.5f * (sL[(size_t) i] + sR[(size_t) i]);
+    }
+
     WaveformHistory& hist;
     SampleScope& scope;
+    bool dots = false;
+    int rawCount = 0;
     float time = 10.0f, zoom = 0.0f;
     bool lr = false, scopeMode = false;
     double sampleRate = 48000.0;
@@ -343,7 +365,7 @@ private:
 class SpectrogramView : public ScaledView
 {
 public:
-    static constexpr int imgW = 1200, imgH = 512;
+    static constexpr int imgW = 2400, imgH = 768;
 
     explicit SpectrogramView (SpectrumEngine& e)
         : eng (e), img (juce::Image::ARGB, imgW, imgH, true)
@@ -373,7 +395,7 @@ public:
         const float W = (float) getWidth(), H = (float) getHeight();
         g.fillAll (col::panel);
         const auto area = getLocalBounds().reduced (1);
-        g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
 
         const int oldPart = imgW - wpos;
         const int dw = (int) std::lround ((float) area.getWidth() * (float) oldPart / (float) imgW);
@@ -449,9 +471,15 @@ public:
 
     void setAutoScale (bool a) { autoScale = a; repaint(); }
 
+    void setPixelScale (float s)
+    {
+        if (! juce::approximatelyEqual (s, pixelScale)) { pixelScale = s; resized(); }
+    }
+
     void resized() override
     {
-        trail = juce::Image (juce::Image::ARGB, std::max (1, getWidth()), std::max (1, getHeight()), true);
+        trail = juce::Image (juce::Image::ARGB, std::max (1, (int) std::ceil ((float) getWidth() * pixelScale)),
+                             std::max (1, (int) std::ceil ((float) getHeight() * pixelScale)), true);
     }
 
     void addSamples (const float* l, const float* r, int n)
@@ -482,6 +510,7 @@ public:
             if (first) { p.startNewSubPath (px, py); first = false; } else p.lineTo (px, py);
         }
         juce::Graphics gi (trail);
+        gi.addTransform (juce::AffineTransform::scale (pixelScale));
         gi.setColour (col::blue.withAlpha (0.42f));
         gi.strokePath (p, juce::PathStrokeType (1.1f));
         gi.setColour (juce::Colour (0xffd6eaff).withAlpha (0.30f));
@@ -517,7 +546,7 @@ public:
         drawLabel (g, "R", { cx + (R + 9.0f) * 0.7071f - 10.0f, cy - (R + 9.0f) * 0.7071f - 8.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
         drawLabel (g, "S", { cx + R - 10.0f, cy + 2.0f, 20.0f, 16.0f }, juce::Justification::centred, f, col::text);
 
-        if (! trail.isNull()) g.drawImageAt (trail, 0, 0);
+        if (! trail.isNull()) g.drawImage (trail, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 
         drawLabel (g, "STEREO", { 8.0f, 6.0f, 110.0f, 16.0f }, juce::Justification::centredLeft,
                    mf (8.5f, true, 0.12f), col::white);
@@ -532,6 +561,7 @@ private:
     juce::Rectangle<float> autoRect() const { return { (float) getWidth() - 104.0f, (float) getHeight() - 22.0f, 98.0f, 16.0f }; }
 
     juce::Image trail;
+    float pixelScale = 1.0f;
     bool autoScale = true;
     float smoothMax = 0.5f;
 };

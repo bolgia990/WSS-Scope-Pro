@@ -49,6 +49,7 @@ private:
     juce::Image starsImg, titleImg, logoImg;
     juce::Point<int> titlePos, logoPos;
     bool backdropDirty = true;
+    float backdropScale = 1.0f;
     bool frozen = false, expanded = false, discardNext = true;
     int prevW = 0, prevH = 0, lastMode = -1;
     bool lastShowWave = true;

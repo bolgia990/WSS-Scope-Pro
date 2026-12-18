@@ -85,9 +85,9 @@ public:
         return walk (s, h, [] (const logofont::Glyph&, float) {});
     }
 
-    static void draw (juce::Graphics& g, const juce::String& s, float x, float y, float h, juce::Colour c)
+    static void draw (juce::Graphics& g, const juce::String& s, float x, float y, float h, juce::Colour c, float pixelScale = 1.0f)
     {
-        const int a = pickAtlas (h);
+        const int a = pickAtlas (h * pixelScale);
         const auto img = loadAtlas (a);
         if (img.isNull()) return;
         const float k = (float) a / 456.0f, f = h / (float) a;
@@ -156,19 +156,32 @@ inline juce::Image blurImage (const juce::Image& src, float radius)
     return dst;
 }
 
-// Draws white shapes (via drawMask) and returns them with a soft white glow around them.
-inline juce::Image renderGlowImage (int w, int h, int pad, float wideRadius, float tightRadius,
+// Pixel scale of the screen the component is on (1.0, 1.25, 1.5, 2.0 ...): cached images are rendered at this
+// resolution so they stay sharp on scaled Windows displays.
+inline float forcedDisplayScale = 0.0f; // only used by the offline render tests
+
+inline float displayScaleFor (const juce::Component& c)
+{
+    if (forcedDisplayScale > 0.0f) return forcedDisplayScale;
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getDisplayForRect (c.getScreenBounds()))
+        return juce::jlimit (1.0f, 4.0f, (float) d->scale);
+    return 1.0f;
+}
+
+// Draws white shapes (via drawMask, in logical units) and returns them, at physical resolution, with a soft glow.
+inline juce::Image renderGlowImage (int w, int h, int pad, float wideRadius, float tightRadius, float scale,
                                     const std::function<void (juce::Graphics&)>& drawMask)
 {
-    juce::Image mask (juce::Image::ARGB, w + 2 * pad, h + 2 * pad, true);
+    const int pw = (int) std::ceil ((float) (w + 2 * pad) * scale), ph = (int) std::ceil ((float) (h + 2 * pad) * scale);
+    juce::Image mask (juce::Image::ARGB, pw, ph, true);
     {
         juce::Graphics g (mask);
-        g.addTransform (juce::AffineTransform::translation ((float) pad, (float) pad));
+        g.addTransform (juce::AffineTransform::translation ((float) pad, (float) pad).scaled (scale));
         drawMask (g);
     }
-    const auto wide = blurImage (mask, wideRadius);
-    const auto tight = blurImage (mask, tightRadius);
-    juce::Image out (juce::Image::ARGB, mask.getWidth(), mask.getHeight(), true);
+    const auto wide = blurImage (mask, wideRadius * scale);
+    const auto tight = blurImage (mask, tightRadius * scale);
+    juce::Image out (juce::Image::ARGB, pw, ph, true);
     juce::Graphics g (out);
     g.setOpacity (0.85f); g.drawImageAt (wide, 0, 0);
     g.setOpacity (0.75f); g.drawImageAt (wide, 0, 0);

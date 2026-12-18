@@ -12,13 +12,13 @@ AudioProcessorValueTreeState::ParameterLayout ProScopeProcessor::createLayout()
 {
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    NormalisableRange<float> timeRange (1.0f, 60.0f, 0.1f);
+    NormalisableRange<float> timeRange (0.002f, 60.0f, 0.001f);
     timeRange.setSkewForCentre (10.0f);
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "time", 1 }, "Time", timeRange, 10.0f, floatAttr ("s")));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "zoom", 1 }, "Zoom", NormalisableRange<float> (-12.0f, 36.0f, 0.1f), 0.0f, floatAttr ("dB")));
 
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "view", 1 }, "View",
-                                                        StringArray { "Wave", "Spectrum", "Spectro" }, 1,
+                                                        StringArray { "Wave", "Spectrum", "Spectro" }, 0,
                                                         AudioParameterChoiceAttributes().withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "wavetype", 1 }, "Wave Mode",
                                                         StringArray { "Scroll", "Scope" }, 0,

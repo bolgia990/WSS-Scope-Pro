@@ -10,16 +10,25 @@ namespace wss
 //==============================================================================
 struct Slice { float minL = 0, maxL = 0, minR = 0, maxR = 0; };
 
-// Min/max history of the audio, kept at a fixed number of slices per second.
+// Min/max history of the audio: one slice every 32 samples (sample-rate independent resolution).
 class WaveformHistory
 {
 public:
-    static constexpr int slicesPerSecond = 400;
-    static constexpr int capacity = 24576; // ~61 s
+    static constexpr int samplesPerSlice = 32;
 
-    WaveformHistory() : slices ((size_t) capacity) {}
+    WaveformHistory() { prepare (48000.0); }
 
-    void prepare (double sampleRate) { samplesPerSlice = sampleRate / slicesPerSecond; acc = 0.0; count = 0; }
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        cap = (int) std::ceil (61.0 * sampleRate / samplesPerSlice);
+        slices.assign ((size_t) cap, Slice {});
+        head = 0;
+        count = 0;
+    }
+
+    int getCapacity() const noexcept { return cap; }
+    double slicesPerSec() const noexcept { return sr / (double) samplesPerSlice; }
 
     void push (const float* l, const float* r, int n)
     {
@@ -32,13 +41,10 @@ public:
                 s.minL = std::min (s.minL, l[i]); s.maxL = std::max (s.maxL, l[i]);
                 s.minR = std::min (s.minR, r[i]); s.maxR = std::max (s.maxR, r[i]);
             }
-            ++count;
-            acc += 1.0;
-            if (acc >= samplesPerSlice)
+            if (++count >= samplesPerSlice)
             {
-                acc -= samplesPerSlice;
                 const auto prev = slices[(size_t) head];
-                head = (head + 1) % capacity;
+                head = (head + 1) % cap;
                 slices[(size_t) head] = prev;
                 count = 0;
             }
@@ -47,7 +53,7 @@ public:
 
     const Slice& at (int age) const noexcept
     {
-        return slices[(size_t) (((head - age) % capacity + capacity) % capacity)];
+        return slices[(size_t) (((head - age) % cap + cap) % cap)];
     }
 
     // pixel column x of W, for a window of S slices (0 = oldest)
@@ -55,7 +61,7 @@ public:
     {
         const int a0 = (int) ((long long) S * (W - 1 - x) / W);
         int a1 = (int) (((long long) S * (W - x) + W - 1) / W) - 1;
-        a1 = std::min (std::max (a1, a0), capacity - 1);
+        a1 = std::min (std::max (a1, a0), cap - 1);
         Slice out = at (a0);
         for (int a = a0 + 1; a <= a1; ++a)
         {
@@ -68,8 +74,8 @@ public:
 
 private:
     std::vector<Slice> slices;
-    int head = 0, count = 0;
-    double samplesPerSlice = 120.0, acc = 0.0;
+    int head = 0, count = 0, cap = 1;
+    double sr = 48000.0;
 };
 
 //==============================================================================
@@ -89,6 +95,21 @@ public:
             l[(size_t) pos] = a[i];
             r[(size_t) pos] = b[i];
             pos = (pos + 1) & mask;
+        }
+    }
+
+    // the most recent N samples, no trigger (used for very short scrolling windows)
+    void getRecent (int N, std::vector<float>& outL, std::vector<float>& outR) const
+    {
+        N = std::min (N, size - 2);
+        outL.resize ((size_t) N);
+        outR.resize ((size_t) N);
+        const int start = (pos - N) & mask;
+        for (int j = 0; j < N; ++j)
+        {
+            const int idx = (start + j) & mask;
+            outL[(size_t) j] = l[(size_t) idx];
+            outR[(size_t) j] = r[(size_t) idx];
         }
     }
 
